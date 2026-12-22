@@ -29,7 +29,8 @@ from src.publishers.post_logger import (
     infer_published,
     period_for,
 )
-from src.utils.astrology_data import ZODIAC_SIGNS
+# 2026-12-22 から数秘術（ライフパスナンバー12区分）。変数名は星座時代のまま使っている
+from src.utils.numerology_data import NUMBERS as ZODIAC_SIGNS, in_title
 from src.utils.date_utils import get_week_range, get_week_range_str, get_week_label
 from src.utils.logger import get_logger
 
@@ -38,7 +39,7 @@ logger = get_logger("run_weekly")
 POST_INTERVAL = 35
 PRICE = 980
 POST_TYPE = "weekly"
-HASHTAG_BASE = ["仕事運", "週間運勢", "占い", "星座占い", "金運"]
+HASHTAG_BASE = ["数秘術", "週間運勢", "占い", "運勢"]
 
 
 def main():
@@ -69,7 +70,7 @@ def main():
 
     for i, sign in enumerate(ZODIAC_SIGNS):
         sign_en = sign["en"]
-        hashtags = [sign["name"]] + HASHTAG_BASE
+        hashtags = [sign["tag"]] + HASHTAG_BASE
 
         # ── 重複チェック ──
         if plog.is_published(POST_TYPE, period, sign_en) or sign_en in already_on_note:

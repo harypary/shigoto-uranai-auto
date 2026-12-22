@@ -38,7 +38,8 @@ from src.publishers.post_logger import (
     infer_published,
     published_url_if_live,
 )
-from src.utils.astrology_data import ZODIAC_SIGNS
+# 2026-12-22 から数秘術（ライフパスナンバー12区分）。変数名は星座時代のまま使っている
+from src.utils.numerology_data import NUMBERS as ZODIAC_SIGNS, in_title
 from src.utils.logger import get_logger
 
 logger = get_logger("run_concern")
@@ -79,7 +80,7 @@ def _signs_on_note(theme_title: str) -> set:
         except Exception as e:
             logger.warning(f"note.com の公開済み記事の取得に失敗: {e}（post_logのみで判定します）")
         _ALL_TITLES = titles
-    return {s["en"] for t in _ALL_TITLES if theme_title in t for s in ZODIAC_SIGNS if s["name"] in t}
+    return {s["en"] for t in _ALL_TITLES if theme_title in t for s in ZODIAC_SIGNS if in_title(s, t)}
 
 
 def _select_theme(plog: PostLogger, gemini: GeminiClient, group: str) -> dict:
@@ -136,7 +137,7 @@ def main(depth: int = 0):
 
     for i, sign in enumerate(ZODIAC_SIGNS):
         sign_en = sign["en"]
-        hashtags = [sign["name"]] + hashtags_base
+        hashtags = [sign["tag"]] + hashtags_base
 
         if plog.is_published(post_type, PERIOD, sign_en) or sign_en in already_on_note:
             logger.info(f"[{i+1}/12] {sign['name']} → 既に公開済みのためスキップ")

@@ -1,4 +1,4 @@
-"""星座占いコンテンツ生成"""
+"""運勢コンテンツ生成（2026-12-22 から数秘術・ライフパスナンバー12区分。変数名の sign は区分を指す）"""
 
 import random
 from datetime import date, timedelta
@@ -8,6 +8,7 @@ from typing import Tuple
 from src.content.gemini_client import GeminiClient
 from src.utils.date_utils import get_week_range_str, get_week_label, get_date_str, get_month_str
 from src.utils.logger import get_logger
+from src.utils.numerology_data import number_context
 
 logger = get_logger("horoscope_generator")
 
@@ -18,38 +19,43 @@ STRATEGY_FILE = Path(__file__).parent.parent.parent / "output" / "strategy" / "c
 WEEKDAY_JP = ["月曜日", "火曜日", "水曜日", "木曜日", "金曜日", "土曜日", "日曜日"]
 
 # タイトルは (型, 重み)。型の構造と重みは 12.uranai の販売実績（売れた型を多く出す）を引き継ぎ、
-# 切り口の言葉を仕事運・お金向けに置き換えた。低重みの型は探索枠として残す。
+# 2026-12-22 に数秘術向けの言葉へ置き換えた。低重みの型は探索枠として残す。
+# {sign} は「ナンバー1」などの区分名。公開済み判定のため、タイトルには必ず区分名と日付・週・月の表記を入れる。
 WEEKLY_TITLE_PATTERNS = [
-    ("【保存版】{sign}の週間仕事運 {week}｜仕事・お金・人間関係", 3),
-    ("{sign}の今週の仕事運（{week}）｜{angle}", 3),
-    ("【{sign}】週間仕事運 {week}｜{angle}", 1),
-    ("{sign}さんへ。今週の仕事とお金の正直な運勢 {week}", 1),
-    ("【{sign}】{week} 当たりすぎ注意の週間仕事運", 1),
+    ("【保存版】{sign}の週間運勢 {week}｜仕事・お金・人間関係", 3),
+    ("{sign}の今週の運勢（{week}）｜{angle}", 3),
+    ("【数秘術・{sign}】週間運勢 {week}｜{angle}", 1),
+    ("{sign}のあなたへ。今週の正直な運勢 {week}", 1),
 ]
 
 WEEKLY_ANGLE_WORDS = [
-    ("今週のキャリアの転機を読む", 3),
-    ("仕事・お金・評価の全真実", 2),
-    ("上司の評価と金運の完全鑑定", 2),
-    ("今週の職場であなたに起きること", 1),
-    ("チャンスが来る人・来ない人", 1),
+    ("今週の運命の転機を読む", 3),
+    ("仕事・お金・人間関係の全真実", 2),
+    ("数が示す今週の勝負日", 2),
+    ("今週あなたに起きること", 1),
     ("攻める日・守る日", 1),
 ]
 
 MONTHLY_TITLE_PATTERNS = [
-    ("【保存版】{sign}の{month}仕事運・財運｜{angle}", 4),
-    ("【{sign}】{month} 仕事運・財運完全版｜{angle}", 1),
-    ("{sign}さんへ。{month}の仕事とお金の本当の運勢", 1),
-    ("【{sign}・{month}】当たりすぎ注意の仕事運・財運完全版", 1),
+    ("【保存版】{sign}の{month}運勢｜{angle}", 4),
+    ("【数秘術・{sign}】{month} 運勢完全版｜{angle}", 1),
+    ("{sign}のあなたへ。{month}の本当の運勢", 1),
 ]
 
 MONTHLY_ANGLE_WORDS = [
-    ("天体メッセージ×タロット完全版", 4),
-    ("転職・昇進・お金の完全解説", 1),
-    ("今月あなたの仕事に何が起きるか", 1),
-    ("転職・昇進の転機？詳細鑑定で答えを出す", 1),
-    ("今月こそ動くべき理由とお金の戦略", 1),
+    ("数秘術×タロット完全版", 4),
+    ("仕事・お金・人間関係の完全解説", 1),
+    ("今月あなたに何が起きるか", 1),
+    ("今月こそ動くべき理由", 1),
 ]
+
+
+# 読者が自分のナンバーを出せないと買えないため、出し方は Gemini に任せず無料部分の冒頭に必ず入れる
+def _number_note(sign: dict) -> str:
+    return (f"※この記事は、ライフパスナンバー{sign['symbol']}の方への鑑定です。\n"
+            "ライフパスナンバーは、生年月日の数字を一つずつすべて足し、1桁になるまで足して出します"
+            "（途中で11・22・33になったら、そこで止めます）。\n"
+            "例：1990年5月14日生まれ → 1+9+9+0+5+1+4＝29 → 2+9＝11\n\n")
 
 
 def _load_prompt(filename: str) -> str:
@@ -98,20 +104,19 @@ def generate_monthly_title(sign: dict, month_str: str) -> str:
     )
 
 
-# 日次で売れた3本はすべて「｜切り口」付きの型。切り口なしの型（〜さんへ。正直な運勢／当たりすぎ注意）と
-# 【保存版】はPV下位で売上0のため外した。「今日動くべき時間と避ける時間」はPV・スキとも最下位。
+# 日次で売れた3本はすべて「｜切り口」付きの型（12.uranai の実績）。切り口なしの型と【保存版】は売上0だった。
 DAILY_TITLE_PATTERNS = [
-    ("【{sign}】{date}の仕事運｜{angle}", 3),
-    ("{sign}の今日の仕事運（{date}）｜{angle}", 3),
-    ("【{sign}・{date}】{angle}", 1),
+    ("【{sign}】{date}の運勢｜{angle}", 3),
+    ("{sign}の今日の運勢（{date}）｜{angle}", 3),
+    ("【数秘術・{sign}】{date}｜{angle}", 1),
 ]
 
 DAILY_ANGLE_WORDS = [
-    ("今日の仕事の転機を読む", 4),
-    ("仕事とお金の流れの全真実", 3),
-    ("仕事のパワータイムはいつ？完全鑑定", 1),
-    ("上司の本音と今日の金運", 1),
-    ("今日、仕事の流れが変わる瞬間", 1),
+    ("今日の運命の転機を読む", 4),
+    ("仕事・お金・人間関係の全真実", 3),
+    ("今日のパワータイムはいつ？完全鑑定", 1),
+    ("あの人の本音と今日の金運", 1),
+    ("今日、流れが変わる瞬間", 1),
 ]
 
 
@@ -136,7 +141,9 @@ class HoroscopeGenerator:
 
         prompt_template = _load_prompt("daily_horoscope.txt")
         prompt = prompt_template.format(
+            num_context=number_context(target_date),
             sign_name=sign["name"],
+            number_title=sign.get("title", ""),
             symbol=sign["symbol"],
             period=sign["period"],
             element=sign["element"],
@@ -154,6 +161,7 @@ class HoroscopeGenerator:
 
         raw = self._client.generate(prompt, max_tokens=32768, temperature=0.88, thinking_budget=2048)
         teaser, paid = _split_content(raw)
+        teaser = _number_note(sign) + teaser
         logger.info(
             f"[日次] {sign['name']} 生成完了: "
             f"ティーザー{len(teaser)}文字 / 有料{len(paid)}文字"
@@ -174,8 +182,8 @@ class HoroscopeGenerator:
         strategy_context = f"\n【今日の改善戦略（分析データに基づく）】\n{strategy}\n" if strategy else ""
 
         signs_block = "\n".join(
-            f"- キー: {s['en']} / {s['name']}（{s['symbol']}）{s['period']}生まれ / "
-            f"支配星: {s['ruling_planet']} / エレメント: {s['element']} / "
+            f"- キー: {s['en']} / {s['name']}「{s.get('title', '')}」（{s['period']}） / "
+            f"本質: {s['element']} / 対応する星: {s['ruling_planet']} / "
             f"キーワード: {'・'.join(s['keywords'])}"
             for s in signs
         )
@@ -186,12 +194,15 @@ class HoroscopeGenerator:
             style_guide=_load_style_guide(),
             strategy_context=strategy_context,
             signs_block=signs_block,
+            num_context=number_context(target_date),
         )
 
         # 思考型モデルは考える過程にも出力枠を使い、4星座ぶん（約2万字）を書き切る前に上限に達する。
         # 出力上限を最大にし、考える量を抑えて本文に枠を回す。
         raw = self._client.generate(prompt, max_tokens=65536, temperature=0.88, thinking_budget=2048)
         results = _split_batch(raw, [s["en"] for s in signs])
+        by_en = {s["en"]: s for s in signs}
+        results = {k: (_number_note(by_en[k]) + t, p) for k, (t, p) in results.items()}
 
         missing = [s["en"] for s in signs if s["en"] not in results]
         if missing:
@@ -210,8 +221,10 @@ class HoroscopeGenerator:
 
         prompt_template = _load_prompt("concern_reading.txt")
         prompt = prompt_template.format(
+            num_context=number_context(date.today()),
             strategy_context=strategy_context,
             sign_name=sign["name"],
+            number_title=sign.get("title", ""),
             symbol=sign["symbol"],
             period=sign["period"],
             element=sign["element"],
@@ -227,6 +240,14 @@ class HoroscopeGenerator:
         )
         raw = self._client.generate(prompt, max_tokens=65536, temperature=0.86, thinking_budget=2048)
         teaser, paid = _split_content(raw)
+        # 混雑で軽量モデルに切り替わると短くなる（2026-12-22 の試し書きで4,719字）。1,980円の記事なので
+        # 5,000字に届かなければ1回だけ書き直し、長い方を使う
+        if len(paid) < 5000:
+            logger.warning(f"[悩み特化:{theme['key']}] {sign['name']} 有料部分が{len(paid)}文字と短いため書き直します")
+            t2, p2 = _split_content(self._client.generate(prompt, max_tokens=65536, temperature=0.86, thinking_budget=2048))
+            if len(p2) > len(paid):
+                teaser, paid = t2, p2
+        teaser = _number_note(sign) + teaser
         logger.info(
             f"[悩み特化:{theme['key']}] {sign['name']} 生成完了: "
             f"ティーザー{len(teaser)}文字 / 有料{len(paid)}文字"
@@ -240,6 +261,7 @@ class HoroscopeGenerator:
 
         prompt_template = _load_prompt("daily_free_ranking.txt")
         prompt = prompt_template.format(
+            num_context=number_context(target_date),
             date_str=get_date_str(target_date),
             weekday=WEEKDAY_JP[target_date.weekday()],
             style_guide=_load_style_guide(),
@@ -265,7 +287,9 @@ class HoroscopeGenerator:
 
         prompt_template = _load_prompt("weekly_horoscope.txt")
         prompt = prompt_template.format(
+            num_context=number_context(week_start),
             sign_name=sign["name"],
+            number_title=sign.get("title", ""),
             symbol=sign["symbol"],
             period=sign["period"],
             element=sign["element"],
@@ -284,6 +308,7 @@ class HoroscopeGenerator:
 
         raw = self._client.generate(prompt, max_tokens=32768, temperature=0.87, thinking_budget=2048)
         teaser, paid = _split_content(raw)
+        teaser = _number_note(sign) + teaser
         logger.info(
             f"[週次] {sign['name']} 生成完了: "
             f"ティーザー{len(teaser)}文字 / 有料{len(paid)}文字"
@@ -300,9 +325,9 @@ class HoroscopeGenerator:
             target_date = date.today()
 
         themes = [
-            "キャリアの転換点", "評価と昇進", "財運と豊かさ",
-            "才能の開花", "職場の縁と協力者", "収入の流れを変える",
-            "働き方の再設計", "天職に近づく",
+            "人生の転換点", "才能の開花", "豊かさを受け取る",
+            "人との縁を結び直す", "使命に近づく", "手放しと再出発",
+            "心と体を整える", "新しい扉を開く",
         ]
         theme = random.choice(themes)
 
@@ -317,7 +342,9 @@ class HoroscopeGenerator:
 
         prompt_template = _load_prompt("monthly_horoscope.txt")
         prompt = prompt_template.format(
+            num_context=number_context(target_date),
             sign_name=sign["name"],
+            number_title=sign.get("title", ""),
             symbol=sign["symbol"],
             period=sign["period"],
             element=sign["element"],
@@ -338,6 +365,7 @@ class HoroscopeGenerator:
 
         raw = self._client.generate(prompt, max_tokens=65536, temperature=0.85, thinking_budget=2048)
         teaser, paid = _split_content(raw)
+        teaser = _number_note(sign) + teaser
         logger.info(
             f"[月次] {sign['name']} 生成完了: "
             f"ティーザー{len(teaser)}文字 / 有料{len(paid)}文字"
@@ -354,7 +382,7 @@ def _split_batch(raw: str, expected_keys: list) -> dict:
     import re
 
     results = {}
-    parts = re.split(r"===\s*SIGN\s*:\s*([A-Za-z_]+)\s*===", raw)
+    parts = re.split(r"===\s*SIGN\s*:\s*([A-Za-z0-9_]+)\s*===", raw)  # 数秘術のキー（lp11 など）は数字を含む
     # parts = [先頭ゴミ, キー1, 本文1, キー2, 本文2, ...]
     for i in range(1, len(parts) - 1, 2):
         key = parts[i].strip().lower()
