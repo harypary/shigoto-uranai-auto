@@ -30,7 +30,8 @@ from src.publishers.post_logger import (
     infer_published,
     period_for,
 )
-from src.utils.astrology_data import ZODIAC_SIGNS
+# 2026-12-22 から数秘術（ライフパスナンバー12区分）。変数名は星座時代のまま使っている
+from src.utils.numerology_data import NUMBERS as ZODIAC_SIGNS, in_title
 from src.utils.date_utils import get_date_str
 from src.utils.logger import get_logger
 
@@ -43,7 +44,7 @@ POST_INTERVAL = 30
 BATCH_SIZE = int(os.environ.get("DAILY_BATCH_SIZE", "1"))
 PRICE = 300
 POST_TYPE = "daily"
-HASHTAG_BASE = ["仕事運", "今日の運勢", "占い", "星座占い", "金運"]
+HASHTAG_BASE = ["数秘術", "今日の運勢", "占い", "運勢"]
 MAX_RETRIES = 2  # 1星座あたりの最大リトライ回数
 
 
@@ -114,7 +115,7 @@ def _post_one_sign(sign, today, generator, note, img_gen, plog, period) -> str |
     """
     import re
     sign_en = sign["en"]
-    hashtags = [sign["name"]] + HASHTAG_BASE
+    hashtags = [sign["tag"]] + HASHTAG_BASE
 
     # 下書き復旧チェック
     draft_url = plog.get_draft_url(POST_TYPE, period, sign_en)

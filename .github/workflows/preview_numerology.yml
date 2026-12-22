@@ -1,0 +1,31 @@
+name: Preview - 数秘術の試し書き（投稿しない・手動実行のみ）
+
+on:
+  workflow_dispatch:
+    inputs:
+      kind:
+        description: "daily か concern"
+        default: "daily"
+      number:
+        description: "ライフパスナンバー（1〜9, 11, 22, 33）"
+        default: "11"
+
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+      - run: pip install -r requirements.txt
+      - name: Generate one sample
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          KIND: ${{ inputs.kind }}
+          NUM: ${{ inputs.number }}
+        run: python scripts/preview_numerology.py "$KIND" "$NUM"

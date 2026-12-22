@@ -103,6 +103,20 @@ def _add_decorative_circle(draw: ImageDraw.Draw, accent_color: Tuple):
     )
 
 
+def _seg_colors(sign: dict) -> dict:
+    """区分の背景色。数秘術の区分（number を持つ）はナンバー別の色、星座はエレメント別の色"""
+    if "number" in sign:
+        c = NUMEROLOGY_COLORS.get(sign["number"], NUMEROLOGY_COLORS[7])
+        return {"bg_start": c["start"], "bg_end": c["end"]}
+    return ELEMENT_COLORS[sign["element"]]
+
+
+def _seg_accent(sign: dict) -> tuple:
+    if "number" in sign:
+        return NUMEROLOGY_COLORS.get(sign["number"], NUMEROLOGY_COLORS[7])["accent"]
+    return ELEMENT_ACCENT[sign["element"]]
+
+
 class CoverImageGenerator:
     """noteカバー画像の自動生成"""
 
@@ -113,8 +127,8 @@ class CoverImageGenerator:
         output_path: str,
     ) -> str:
         """日次運勢カバー画像を生成"""
-        colors = ELEMENT_COLORS[sign["element"]]
-        accent = ELEMENT_ACCENT[sign["element"]]
+        colors = _seg_colors(sign)
+        accent = _seg_accent(sign)
 
         img = _create_gradient(colors["bg_start"], colors["bg_end"])
         draw = ImageDraw.Draw(img)
@@ -145,8 +159,8 @@ class CoverImageGenerator:
         output_path: str,
     ) -> str:
         """週次運勢カバー画像を生成"""
-        colors = ELEMENT_COLORS[sign["element"]]
-        accent = ELEMENT_ACCENT[sign["element"]]
+        colors = _seg_colors(sign)
+        accent = _seg_accent(sign)
 
         img = _create_gradient(colors["bg_start"], colors["bg_end"])
         draw = ImageDraw.Draw(img)
@@ -180,11 +194,11 @@ class CoverImageGenerator:
         output_path: str,
     ) -> str:
         """月次プレミアムカバー画像を生成"""
-        colors = ELEMENT_COLORS[sign["element"]]
+        colors = _seg_colors(sign)
         # 月次は少し暗めに
         start = tuple(max(0, c - 30) for c in colors["bg_start"])
         end = tuple(max(0, c - 20) for c in colors["bg_end"])
-        accent = ELEMENT_ACCENT[sign["element"]]
+        accent = _seg_accent(sign)
 
         img = _create_gradient(start, end)
         draw = ImageDraw.Draw(img)

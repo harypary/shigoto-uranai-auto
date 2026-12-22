@@ -18,7 +18,8 @@ from src.content.gemini_client import GeminiClient
 from src.content.horoscope_generator import HoroscopeGenerator, generate_weekly_title
 from src.publishers.note_publisher import NotePublisher
 from src.publishers.image_generator import CoverImageGenerator
-from src.utils.astrology_data import ZODIAC_SIGNS
+# 2026-12-22 から数秘術（ライフパスナンバー12区分）。変数名は星座時代のまま使っている
+from src.utils.numerology_data import NUMBERS as ZODIAC_SIGNS, in_title
 from src.utils.date_utils import get_week_range, get_week_range_str, get_week_label
 from src.utils.logger import get_logger
 
@@ -26,7 +27,7 @@ logger = get_logger("run_weekly_remaining")
 
 POST_INTERVAL = 35
 PRICE = 980
-HASHTAG_BASE = ["仕事運", "週間運勢", "占い", "星座占い", "金運"]
+HASHTAG_BASE = ["数秘術", "週間運勢", "占い", "運勢"]
 
 # 投稿済み（スキップ）
 DONE = {"aries", "taurus", "gemini", "scorpio"}
@@ -63,7 +64,7 @@ def main():
             img_gen.generate_weekly(sign, week_label, img_path)
 
             title = generate_weekly_title(sign, week_label)
-            hashtags = [sign["name"]] + HASHTAG_BASE
+            hashtags = [sign["tag"]] + HASHTAG_BASE
 
             url = note.publish_article(
                 title=title,

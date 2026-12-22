@@ -127,7 +127,7 @@ def fetch_published_signs(marker: str, max_pages: int = 8) -> set:
     note.com 本体を正として重複を防ぐ。
     """
     import requests
-    from src.utils.astrology_data import ZODIAC_SIGNS
+    from src.utils.numerology_data import NUMBERS as ZODIAC_SIGNS, in_title
     from src.utils.logger import get_logger
 
     found = set()
@@ -147,7 +147,7 @@ def fetch_published_signs(marker: str, max_pages: int = 8) -> set:
                 if marker not in title:
                     continue
                 for s in ZODIAC_SIGNS:
-                    if s["name"] in title:
+                    if in_title(s, title):
                         found.add(s["en"])
                         break
             if data.get("isLastPage") or not contents:

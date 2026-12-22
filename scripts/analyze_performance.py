@@ -186,6 +186,11 @@ def _free_part(key: str, limit: int = 500) -> str:
 
 
 def analyze_and_update_strategy(articles: list[dict]) -> str:
+    # 2026-12-22 に12星座の仕事運から数秘術（ライフパスナンバー別）へ切り替えた。
+    # 数秘術の記事が十分たまったら、それだけで分析する（それまでは全記事を参考にする）
+    numerology = [a for a in articles if "ナンバー" in a["title"] or "数秘" in a["title"]]
+    if len(numerology) >= 30:
+        articles = numerology
     sold = sorted([a for a in articles if a["sales_yen"] > 0], key=lambda a: -a["sales_yen"])
     unsold = [a for a in articles if a["sales_yen"] == 0]
     top_views = sorted(unsold, key=lambda a: (-a["views"], -a["likes"]))[:8]
@@ -208,6 +213,9 @@ def analyze_and_update_strategy(articles: list[dict]) -> str:
 
 【読まれたが購入されなかった記事（PV上位）】
 {"".join(_line(a) for a in top_views)}
+
+【前提】記事は2026-12-22から「数秘術・ライフパスナンバー別の運勢」に変わった（以前は12星座の仕事運）。
+過去の星座・仕事運の記事はタイトルや書き方の参考にとどめ、テーマを仕事や星座に戻す指示は出さないこと。
 
 分析の観点：
 1. 購入された記事の無料部分に共通する書き方（具体性・感情への触れ方・寸止めの位置・スコアや目次の見せ方）
