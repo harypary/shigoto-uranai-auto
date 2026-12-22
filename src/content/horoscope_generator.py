@@ -240,6 +240,13 @@ class HoroscopeGenerator:
         )
         raw = self._client.generate(prompt, max_tokens=65536, temperature=0.86, thinking_budget=2048)
         teaser, paid = _split_content(raw)
+        # 混雑で軽量モデルに切り替わると短くなる（2026-12-22 の試し書きで4,719字）。1,980円の記事なので
+        # 5,000字に届かなければ1回だけ書き直し、長い方を使う
+        if len(paid) < 5000:
+            logger.warning(f"[悩み特化:{theme['key']}] {sign['name']} 有料部分が{len(paid)}文字と短いため書き直します")
+            t2, p2 = _split_content(self._client.generate(prompt, max_tokens=65536, temperature=0.86, thinking_budget=2048))
+            if len(p2) > len(paid):
+                teaser, paid = t2, p2
         teaser = _number_note(sign) + teaser
         logger.info(
             f"[悩み特化:{theme['key']}] {sign['name']} 生成完了: "
